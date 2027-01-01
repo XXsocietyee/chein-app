@@ -22,7 +22,7 @@ public enum PlayKitScreenKind: String, CaseIterable, Identifiable {
     public var isProgress: Bool { [.bingo, .steps, .walk].contains(self) }
 }
 
-public struct PlayKitOption: Identifiable, Equatable {
+public struct PlayKitOption: Identifiable, Equatable, Sendable {
     public let id: String; public let label: String; public let raw: PlayWireValue
     public static func read(_ values: PlayWireValue, idKey: String = "id", labelKey: String = "label") -> [Self] {
         var seen = Set<String>()
@@ -44,7 +44,7 @@ public struct PlayKitScreenProjection: Equatable {
         case .scratchCard: return segment["revealed"].bool == true || segment["finished"].bool == true
         case .branch: return segment["currentStep"]["terminal"].bool == true || segment["ended"].bool == true
         case .estimate: return segment["submitted"].bool == true
-        case .predict: return !(segment["myOptionKey"].text ?? "").isEmpty || segment["skipped"].bool == true
+        case .predict: return !(segment["myOptionKey"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || segment["skipped"].bool == true
         case .scan: return segment["scanned"].bool == true
         case .blindTaste: return segment["solved"].bool == true
         case .diyName: return !(segment["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -71,8 +71,7 @@ public struct PlayKitScreenProjection: Equatable {
         case .steps: return segment["reached"].bool == true || segment["skipped"].bool == true // MP `isDone`: a skipped walk station is finished.
         case .bingo: return PlayKitBingoBoard(segment).filled.count == 9
         case .match, .classify: return segment["passed"].bool == true
-        case .reaction, .countdown, .stopwatch: return segment["submitted"].bool == true
-        case .ballShake, .quietHold, .shout: return segment["submitted"].bool == true || segment["skipped"].bool == true
+        case .reaction, .countdown, .stopwatch, .ballShake, .quietHold, .shout: return segment["submitted"].bool == true || segment["skipped"].bool == true
         }
     }
     /// An attempt cap is configuration, not proof an attempt occurred. In
@@ -165,7 +164,7 @@ public enum PlayKitChallengeAttempt {
     public static let key = "attemptId"
     /// The device-reported kits that carry it (MP `playkit-view.js:1220-1229`). G5: compass too — MP
     /// `playkit-compass` submits `withAttempt({bearing}, {attemptId: freshAttempt(attemptId, attemptAtRun)})`.
-    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch, .compass]
+    public static let kinds: Set<PlayKitScreenKind> = [.reaction, .quietHold, .shout, .stopwatch, .compass, .ballShake]
     /// MP `attemptOf`: a positive safe integer (or all-digit string); anything else is no id.
     public static func id(_ value: PlayWireValue) -> Int? {
         if let number = value.integer, number > 0, number <= 9_007_199_254_740_991 { return number }
@@ -443,7 +442,11 @@ public enum PlayKitInputContract {
             let times = payload["roundsMs"]?.array ?? [], expected = segment["rounds"].integer ?? 3
             try require(keys == ["roundsMs"] && times.count == (expected > 0 ? expected : 3) && times.allSatisfy { ($0.integer ?? -1) >= 120 && ($0.integer ?? Int.max) <= 60_000 })
         // MP `withAttempt`: a fresh server attemptId may ride along with the result.
-        case .ballShake: try require((keys == ["hits"] || keys == ["hits", "attemptId"]) && finite("hits", range: 0...100_000) && attemptOK)
+        case .ballShake:
+            try require(keys == ["hits"] && finite("hits", range: 0...100_000) && attemptOK)
+            if let id = payload["attemptId"] {
+                try require(PlayKitChallengeAttempt.id(segment["attemptId"]) == id.integer)
+            }
         case .quietHold, .shout: try require(keys == ["heldMs"] && finite("heldMs", range: 0...3_600_000))
         case .countdown, .coinFlip, .diceRoll, .random: try require(payload.isEmpty)
         case .stopwatch: try require(keys == ["stoppedMs"] && finite("stoppedMs", range: 0...3_600_000))

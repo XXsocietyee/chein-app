@@ -8,7 +8,7 @@ public enum ProjectEditContract {
     public static let sourcePrecheckPath = "/api/ai/safety/precheck"
     /// Chapter sheet fields the mini-program posts (`fabu/index.js` `CHAPTER_SHEET_FIELDS`): reward text, the
     /// opening/ending video pair, and the audio file facts that sit beside `audioUrl`.
-    public static let chapterCarryOver = ["imgArr", "audioUrl", "audioDuration", "audioFileName", "rewardText", "videoUrl", "videoPosterUrl", "atmospherePreset", "recruitEnabled", "termsMode", "categoryId", "category", "maxMerchant", "perkMinValue", "maxPerHeadFee", "allowedValidationMethods", "maxNodeXp", "calculatedDistance"]
+    public static let chapterCarryOver = ["castOn", "castIds", "imgArr", "audioUrl", "audioDuration", "audioFileName", "rewardText", "videoUrl", "videoPosterUrl", "atmospherePreset", "recruitEnabled", "termsMode", "categoryId", "category", "maxMerchant", "perkMinValue", "maxPerHeadFee", "allowedValidationMethods", "maxNodeXp", "calculatedDistance"]
     /// `castConfig` and `look` ride with the topic. The editor stores cast as an object and look as a JSON string;
     /// `payload` posts both as JSON strings, matching story-cast `serializeCastConfig` and theme-look `serializeLook`.
     public static let topicCarryOver = ProjectEditStoryContract.topicFields + ProjectTeamConfiguration.fields + ProjectTopicBudgetCarryOver.fields + ["completeRuleJson", "publishMode", "audioUrl", "audioDuration", "selfPlay", "selfPlayPrice", "selfPlayQuota", "saleEndAt", "finishMedalName", "finishMedalImg", "completeRewardCouponId", "castConfig", "look"]
@@ -114,6 +114,11 @@ public enum ProjectEditContract {
         }
         var p: [String: ProjectEditJSON] = ["name": .string(chapter.name), "description": .string(chapter.description)]
         for key in chapterCarryOver { if let value = chapter.preserved[key] { p[key] = value } }
+        if let selected = p["castIds"], selected != .null {
+            guard let ids = selected.array, p["castOn"] == .bool(false) || ids.count <= 6,
+                  ids.allSatisfy({ $0.text?.range(of: "^c_[a-z0-9]{6,12}$", options: .regularExpression) != nil }),
+                  Set(ids.compactMap(\.text)).count == ids.count else { throw ProjectEditError.invalidDraft }
+        }
         if ProjectEditChapterAuthoring.isBookend(chapter) {
             p.removeValue(forKey: "rewardText")
         } else {

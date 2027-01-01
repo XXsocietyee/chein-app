@@ -354,7 +354,7 @@ extension PlayKitSensorChallengeView {
     /// MP 提交本次撞击: a team ballshake run can be handed in before its goal or time is up.
     func finishBallRun() {
         guard kind == .ballShake, phase == .running else { return }
-        ball.finishNow(); phase = .measured
+        ball.finishNow(); phase = .measured; stopStream()
     }
     /// MP ballshake ◀ ▲ ▼ ▶ (`onNudge`): one push on the ball, for a phone that cannot be tilted or shaken. It is the push
     /// of a shake with a chosen direction (`x` right, `y` down), so hits still come only from the edges.

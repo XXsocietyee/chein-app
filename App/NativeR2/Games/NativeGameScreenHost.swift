@@ -21,37 +21,12 @@ enum NativeGameKits {
     /// Kits drawn by a child view that publishes its own bottom-bar action.
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
                                                      .jigsaw, .scratchCard, .compare, .barter, .mixer]
-    /// G1-playkit-c: kits whose MP component writes straight from the tap (`nativeWriteDirect`, no confirm sheet).
-    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .countdown, .quietHold, .shout,
-                                                           .scan, .random, .sort, .slowTask]
-    /// Kits whose server reply to a wrong typed answer shows under the controls.
-    static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
-    /// MP parity (G1-playkit-a): actions the mini-program sends without a second confirmation.
-    /// coinflip `flip`, blindtaste 确认选择, branch 确认选择 / single option, classify 分好了, compare 就标这些,
-    /// accusation 确认指认 (after its own 这是最终指认 dialog), and the ballshake / compass run start and result.
-    static let directActions: [PlayKitScreenKind: Set<String>] = [
-        .coinFlip: ["FLIP_COIN"],
-        .blindTaste: ["SUBMIT_BLIND_TASTE"],
-        .branch: ["CHOOSE"],
-        .classify: ["SUBMIT_CLASSIFY"],
-        .compare: ["SUBMIT_COMPARE"],
-        // G8 sort group: MP match 连好了 sends straight from the tap too.
-        .match: ["SUBMIT_MATCH"],
-        .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
-        .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"],
-        // MP barter 就这样换 / mixer 就是这一轨 send straight away.
-        .barter: ["SUBMIT_BARTER"],
-        .mixer: ["SUBMIT_MIXER"]
+    /// Only the clock starts immediately. A run's measurement goes through the frozen review.
+    static let directWriteKinds: Set<PlayKitScreenKind> = [
+        .typeIn, .reaction, .stopwatch, .countdown, .quietHold, .shout, .ballShake, .compass, .slowTask
     ]
-    static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
-        // r17 #12: the multi-slot accusation (SUBMIT_ACCUSATION) is confirmed by the same 这是最终指认 sheet.
-        if accusation {
-            return kind == .qa && (action == PlayKitPublishedWrites.accusationAction || action == PlayKitPublishedWrites.accusationSlotsAction)
-        }
-        return directActions[kind]?.contains(action) == true
-    }
-    /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
-    /// classify / compare line). No shell verdict block or result sheet on top of it.
+    static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
+    /// These kits already show the details in their own world. Only the shared verdict is needed.
     static let ownsOutcome: Set<PlayKitScreenKind> = [.coinFlip, .blindTaste, .branch, .bingo, .classify, .compare]
 }
 
@@ -73,14 +48,8 @@ extension PlayKitScreen {
         }
         // MP play-stage: a timed kit counts in 3-2-1 before play.
         .overlay { NativeGameCountInOverlay(active: presentation != .inline && model.state?.deadlineAt != nil && nativeTerminal == nil && !projection.complete) }
-        // Success haptic, verdict bounce and the island now live in the shell (G-007).
         .refreshable {
             if model.pending == nil && model.isCurrent && model.phase != "submitting" { await model.refreshAuthoritative() }
-        }
-        .onChange(of: nativeResultIdentity) { _, next in
-            guard next != nil, nativeExpectResult, presentation != .inline else { return }
-            nativeExpectResult = false
-            nativeResultShown = true
         }
     }
 
@@ -154,7 +123,9 @@ extension PlayKitScreen {
 
     /// The server verdict the shell celebrates (G-007) and shows in the result sheet. The accusation reads its own ending.
     var nativeVerdict: PlayGameOutcome? {
-        accusationProjection == nil && !NativeGameKits.ownsOutcome.contains(kind) ? PlayGameOutcome.resolve(projection) : nil
+        guard nativeTerminal == nil, accusationProjection == nil else { return nil }
+        if raw["skipped"].bool == true, projection.complete { return .recorded }
+        return PlayGameOutcome.resolve(projection)
     }
 
     /// The black task page; a question is on light paper only when the author picked `theme: light`.
@@ -220,6 +191,7 @@ extension PlayKitScreen {
 
     /// The single prominent button: continue once the game is over, otherwise the kit's own action.
     var nativeBottomAction: NativeGameSubmit? {
+        if inlineReview, review != nil { return nil }
         // MP terminal-result: 再次挑战 / 重新开始本次玩法 (server RETRY) when allowed, otherwise 关闭.
         if let terminal = nativeTerminal {
             if terminal.canRetry {
@@ -252,30 +224,20 @@ extension PlayKitScreen {
             continueStory: { dismiss() })
     }
 
-    /// Changes only when the server reports a new verdict, attempt or completion.
-    var nativeResultIdentity: String? {
-        guard accusationProjection == nil, nativeTerminal == nil, !NativeGameKits.ownsOutcome.contains(kind) else { return nil }
-        return PlayGameOutcome.resolve(projection).map { "\($0.rawValue):\(raw["attempts"].integer ?? -1):\(projection.complete)" }
-    }
-
-    /// Same write path as `prepare`; also marks that the next server verdict opens the result sheet.
+    /// Freeze the exact attempt before opening 确认. A timer start cannot decide this game.
     func nativePrepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
-        // G5: MP blocks the submit while the wrong-answer cooldown runs.
-        guard !cooldownBlocksSubmit else { return }
-        nativeExpectResult = true
-        // G1-playkit-c whole-kit direct writes plus G1-playkit-a per-action direct sends (accusation: only 确认指认).
-        if NativeGameKits.sendsDirectly(kind: kind, action: action, accusation: accusationProjection != nil)
-            || (accusationProjection == nil && NativeGameKits.directWriteKinds.contains(kind)) {
+        guard review == nil, !kitSending, !cooldownBlocksSubmit else { return }
+        let confirmed = (kind == .branch && action == "CHOOSE") ||
+            (accusationProjection != nil &&
+             [PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationSlotsAction].contains(action))
+        if (confirmed || NativeGameKits.directWriteKinds.contains(kind)),
+           !PlayAdvancedPackRules.needsConfirmation(action: action, alreadyConfirmed: confirmed) {
             nativeWriteDirect(action, payload, completion)
-            return
+        } else {
+            prepare(action, payload, completion)
         }
-        prepare(action, payload, completion)
     }
 
-    /// MP `playkit-*` components fire start / submit / skip / draw straight from the tap (no confirm sheet);
-    /// for accusation the kit's own 这是最终指认 dialog is the confirmation.
-    /// Same frozen review (`model.review`: version, session and input contract) and the same write outlet as the
-    /// sheet's 确认 (`performWriteOptIn` → `model.submit`); only the extra confirmation tap is gone.
     func nativeWriteDirect(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
         guard model.pending == nil, model.phase != "submitting" else { nativeSendFailures += 1; return }
         let frozen: PlayKitActionReview
@@ -283,6 +245,7 @@ extension PlayKitScreen {
         catch { issue = error as? PlayExperienceError ?? .invalidAction; nativeSendFailures += 1; return }
         issue = nil
         let expectedLifetime = lifetime
+        kitSending = true
         Task {
             let submitted = await SessionOfflineSyncModel.shared.performWriteOptIn(
                 environmentSession: offlineWriteSession.session,
@@ -292,6 +255,7 @@ extension PlayKitScreen {
                 await model.submit(frozen)
             }
             guard lifetime == expectedLifetime else { return }
+            kitSending = false
             if submitted { issue = nil; dirty = false; completion() } else { nativeSendFailures += 1 }
         }
     }
@@ -561,7 +525,9 @@ extension PlayKitScreen {
         case .walk: nativeWalk
         case .slowTask: nativeSlowTask
         case .steps:
-            Section { NativeStepsHostView(advanced: model, segment: raw) }
+            Section {
+                NativeStepsHostView(advanced: model, segment: raw) { nativePrepare(PlayKitSensorStation.skipAction) }
+            }
         case .timeWindow:
             Section { NativeTimeWindowHostView(advanced: model, segment: raw) }
         // Drawn by `nativeGameHost`: these kits wrap the shell.
@@ -629,25 +595,11 @@ extension PlayKitScreen {
     /// Title → qa answer → 得分 N (> 0) → 已完成 N 项 (> 0) → server reply (or the kit feedback) → reply images.
     @ViewBuilder func nativeTerminalSection(_ terminal: PlayKitTerminalProjection) -> some View {
         Section {
-            Label(LocalizedStringKey(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed"),
-                  systemImage: terminal.expired ? "clock.badge.xmark" : "xmark.circle")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("playkit.terminal.title")
-            if !terminal.detail.isEmpty {
-                Text(verbatim: terminal.detail).fixedSize(horizontal: false, vertical: true)
+            NativeGameTerminalCard(terminal: terminal, fallback: projection.feedback) {
+                ForEach(terminal.images, id: \.self) { url in artwork(url) }
             }
-            if let score = terminal.score {
-                Text("playkit.terminal.score \(score)").monospacedDigit()
-            }
-            if let units = terminal.completedUnits {
-                Text("playkit.terminal.units \(units)").monospacedDigit()
-            }
-            let reply = terminal.feedback.isEmpty ? (projection.feedback ?? "") : terminal.feedback
-            if !reply.isEmpty {
-                Text(verbatim: reply).fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(terminal.images, id: \.self) { url in artwork(url) }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
             if terminal.canRetry, presentation != .inline {
                 Button("playkit.terminal.close") { dismiss() }
                     .buttonStyle(.cy(.secondary))
@@ -660,8 +612,7 @@ extension PlayKitScreen {
     // MARK: Result
 
     @ViewBuilder var nativeOutcome: some View {
-        if accusationProjection == nil, !NativeGameKits.ownsOutcome.contains(kind),
-           reasoningFeedback.showsResult(for: projection), let outcome = PlayGameOutcome.resolve(projection) {
+        if let outcome = nativeVerdict, reasoningFeedback.showsResult(for: projection) {
             Section {
                 NativeGameResultCard(
                     outcome: outcome,
@@ -670,15 +621,11 @@ extension PlayKitScreen {
                     feedback: (nativeWrongReply == nil) ? projection.feedback : nil
                 ) {
                     PlayKitCloseHintLine(count: projection.closeHint)
-                    nativeOutcomeExtras
+                    if !NativeGameKits.ownsOutcome.contains(kind) { nativeOutcomeExtras }
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowSeparator(.hidden)
-            } header: {
-                Text("nativeGames.result.title")
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.text2)
             }
             .accessibilityIdentifier("nativeGames.result")
         }
@@ -751,14 +698,15 @@ extension PlayKitScreen {
 
 /// Immersive result celebration card for in-stage verdicts (`11b-game-qa-result`).
 /// Renders passed states in crisp emerald green (`CYDS.Tone.success`) with a soft halo and snappy spring entrance.
-@MainActor private struct NativeGameResultCard<Extras: View>: View {
+@MainActor struct NativeGameResultCard<Extras: View>: View {
     let outcome: PlayGameOutcome
     let open: Bool
     let verdictTitle: LocalizedStringKey?
     let feedback: String?
+    var badge: AnyView? = nil
     @ViewBuilder let extras: () -> Extras
     @State private var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @QuestifyReduceMotion private var reduceMotion
 
     private var accentColor: Color {
         switch outcome {
@@ -787,9 +735,8 @@ extension PlayKitScreen {
                     Circle()
                         .strokeBorder(accentColor.opacity(0.32), lineWidth: 1)
                         .frame(width: 44, height: 44)
-                    Image(systemName: symbolName)
-                        .cyText(.sectionTitle)
-                        .foregroundStyle(accentColor)
+                    if let badge { badge }
+                    else { Image(systemName: symbolName).cyText(.sectionTitle).foregroundStyle(accentColor) }
                 }
                 .accessibilityHidden(true)
 
@@ -838,12 +785,31 @@ extension PlayKitScreen {
                         )
                 }
         }
-        .scaleEffect(appeared || reduceMotion ? 1 : 0.96)
         .opacity(appeared || reduceMotion ? 1 : 0)
         .onAppear {
             guard !appeared else { return }
-            withAnimation(CYMotion.token(.snappy, reduceMotion: reduceMotion)) { appeared = true }
-            if outcome == .passed { CYHaptics.success.play() }
+            withAnimation(reduceMotion ? nil : CYMotion.fade) { appeared = true }
         }
+    }
+}
+
+/// One terminal receipt in both the shell and the standalone games. The host owns retry and exit.
+@MainActor struct NativeGameTerminalCard<Images: View>: View {
+    let terminal: PlayKitTerminalProjection
+    var fallback: String? = nil
+    @ViewBuilder let images: () -> Images
+
+    var body: some View {
+        NativeGameResultCard(outcome: .notPassed, open: false,
+            verdictTitle: terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed",
+            feedback: nil, badge: AnyView(Image(systemName: terminal.expired ? "clock.badge.xmark" : "xmark.circle"))) {
+            if !terminal.detail.isEmpty { Text(verbatim: terminal.detail).fixedSize(horizontal: false, vertical: true) }
+            if let score = terminal.score { Text("playkit.terminal.score \(score)").monospacedDigit() }
+            if let units = terminal.completedUnits { Text("playkit.terminal.units \(units)").monospacedDigit() }
+            let reply = terminal.feedback.isEmpty ? (fallback ?? "") : terminal.feedback
+            if !reply.isEmpty { Text(verbatim: reply).fixedSize(horizontal: false, vertical: true) }
+            images()
+        }
+        .accessibilityIdentifier("playkit.terminal.title")
     }
 }

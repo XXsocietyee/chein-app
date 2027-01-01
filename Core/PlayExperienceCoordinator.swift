@@ -130,6 +130,8 @@ public struct PlayCompletionReview: Equatable {
     public private(set) var extras: [Int: PlayNodeExtras] = [:]
     public private(set) var chapterStories: [Int: ChapterStoryDocument] = [:]
     /// G8 map_hud: MP `utils/walking-sync.js` beats from the same nodes read (`PlayExperienceDocument.corridorBeats`).
+    public private(set) var walkingBeats: [CorridorBeat] = []
+    public private(set) var isCarol = false
     public private(set) var corridorBeats: [PlayCorridorBeat] = []
     public private(set) var storyVariables: [String: PlayWireValue] = [:]
     public private(set) var storyVoices: [String: PlayWireValue] = [:]
@@ -386,7 +388,7 @@ public struct PlayCompletionReview: Equatable {
             hintUnknownNodes = Set((unknownHintRequests[PlayRunStorageKey.make(session: session, scope: scope)] ?? [:]).keys)
             leaderOutcomeUnknown = unknownLeaderKeys.contains(PlayRunStorageKey.make(session: session, scope: scope))
             authorityOwner = session
-            chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
+            chapterStories = [:]; corridorBeats = []; walkingBeats = []; isCarol = false; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
             compatibility = nil; contentVersion = nil
             pendingThoughtKeys = []; thoughtClaimSessionID = nil; thoughtSyncInFlight = false; thoughtSyncPhase = .idle; thoughtSyncNonce = UUID()
         }
@@ -459,7 +461,7 @@ public struct PlayCompletionReview: Equatable {
                 pausedLease = nil; pausedOwner = nil; clock.restore(nil)
                 remoteRunSaveFailed = false; localRecoveryFailed = false
             }
-            chapterStories = document.chapterStories; corridorBeats = document.corridorBeats
+            chapterStories = document.chapterStories; corridorBeats = document.corridorBeats; walkingBeats = document.walkingBeats; isCarol = document.carol
             compatibility = document.compatibility; contentVersion = document.contentVersion
             storyVariables.merge(document.storyVariables) { _, new in new }
             storyVoices.merge(document.storyVoices) { _, new in new }
@@ -1292,7 +1294,7 @@ public struct PlayCompletionReview: Equatable {
         runTask?.cancel(); runTask = nil; runTaskID = UUID()
         pausedLease = nil; pausedOwner = nil; retryReadbackVerified = false
         thoughtSyncNonce = UUID(); thoughtSyncInFlight = false; pendingThoughtKeys = []; thoughtClaimSessionID = nil; thoughtSyncPhase = .idle
-        chapterStories = [:]; corridorBeats = []; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
+        chapterStories = [:]; corridorBeats = []; walkingBeats = []; isCarol = false; storyVariables = [:]; storyVoices = [:]; storyThoughts = []
         compatibility = nil; contentVersion = nil
         generation &+= 1; loadedSession = nil; authorityMode = nil; snapshot = nil; showsLastGoodRead = false; castPayload = .null; extras = [:]; reward = nil; wonNodeMedals = []; aiScores = [:]; hint = nil; cachedCompletion = nil
         ending = nil; leaderboard = nil; lead = nil; leadReadFailed = false; advancedReadyNodeIDs = []; arrivalFirstNodeIDs = []; clock.restore(nil); phase = .idle
@@ -1363,7 +1365,7 @@ public struct PlayCompletionReview: Equatable {
               let snapshot = try? PlaySnapshot(scope: scope, result: document.base, authority: nil) else { return false }
         authorityMode = .cityOrientation
         self.snapshot = snapshot; extras = document.extras; castPayload = document.castPayload; loadedSession = session
-        chapterStories = document.chapterStories; corridorBeats = document.corridorBeats
+        chapterStories = document.chapterStories; corridorBeats = document.corridorBeats; walkingBeats = document.walkingBeats; isCarol = document.carol
         compatibility = document.compatibility; contentVersion = document.contentVersion
         offlineCached = true; showsLastGoodRead = false; lastGoodReadOffline = false; issue = nil
         phase = unresolved ? .unknown : .ready
