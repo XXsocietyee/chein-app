@@ -595,7 +595,9 @@ public struct StoryPageView: View {
                 if let stop = stopsHere.first(where: { $0.state == .open }), rows.first?.kind != .stop(stop),
                    page.nextStop == nil || page.nextStop == stop.id {
                     let extra = destination(stop)
-                    if !extra.detail.anywhere, extra.choices == nil, !stop.name.isEmpty || extra.detail.pin != nil || extra.map != nil {
+                    // A chapter lead is a map shortcut. Without a map it would just
+                    // duplicate the destination's name without either action.
+                    if !extra.detail.anywhere, extra.choices == nil, extra.detail.pin != nil || extra.map != nil {
                         StoryStopCard(stop: stop, distance: extra.distance, map: extra.map, cued: false, lead: true,
                                       onOpen: {}, onMap: { page.onMap(stop.id) })
                             .storyStopDetail(extra.detail)

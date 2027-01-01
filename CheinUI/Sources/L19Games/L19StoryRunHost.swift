@@ -695,7 +695,7 @@ private struct L19StoryRunScreen: View {
 
     private func openMap(_ stop: Int) {
         #if canImport(MapKit)
-        if let spot = host.spot(stop) {
+        if let spot = host.radar(stop)?.stop {
             return L19GameMaps.openInAppleMaps(L19MapStop(latitude: spot.latitude, longitude: spot.longitude, name: host.stopName(stop)))
         }
         #endif

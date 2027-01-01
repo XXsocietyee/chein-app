@@ -129,6 +129,7 @@ public struct StoryStopCard: View {
 private struct StoryStopSnapshot: View {
     let pin: StoryGeo
     @State private var image: UIImage?
+    @State private var failed = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
@@ -140,22 +141,29 @@ private struct StoryStopSnapshot: View {
                     Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
                     Image(systemName: "mappin.circle.fill").font(.title)
                         .symbolRenderingMode(.palette).foregroundStyle(.white, .red)
-                } else {
+                } else if failed {
                     Image(systemName: "map").font(.title)
+                } else {
+                    ProgressView()
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .animation(reduced ? nil : .easeIn(duration: 0.2), value: image != nil)
             .task(id: "\(geo.size)|\(scheme)|\(phase)") {
-                guard phase == .active, geo.size.width > 0, geo.size.height > 0 else { return }
+                // Snapshotting needs the destination only. A hosted view can be
+                // inactive during navigation or when no scene is attached.
+                guard phase != .background, geo.size.width > 0, geo.size.height > 0 else { return }
+                failed = false
                 let options = MKMapSnapshotter.Options()
                 options.size = geo.size
                 options.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude),
                                                     latitudinalMeters: 450, longitudinalMeters: 450)
                 options.traitCollection = UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
                 let snapshotter = MKMapSnapshotter(options: options)
-                guard let snapshot = try? await snapshotter.start(), !Task.isCancelled else { return }
-                image = snapshot.image
+                let snapshot = try? await snapshotter.start()
+                guard !Task.isCancelled else { return }
+                if let snapshot { image = snapshot.image }
+                else { failed = true }
             }
         }
     }
