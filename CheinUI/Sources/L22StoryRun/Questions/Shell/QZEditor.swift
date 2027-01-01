@@ -15,6 +15,9 @@ struct QZEditor: View {
     private var q: QZQuestion { model.shell.question }
     private var board: QZArrangement { model.board }
     private var paint: QZBoardPaint { QZBoardPaint(skin) }
+    private var cardInk: Color {
+        Color(skin.look == .cyber || skin.look == .paper ? paint.ink : skin.ink)
+    }
     private var radius: CGFloat {
         switch skin.look {
         case .paper: 8
@@ -49,7 +52,11 @@ struct QZEditor: View {
             case let .spell(slots, pool): spell(slots, pool)
             case let .match(left, right): matching(left, right)
             case let .sorting(bins, items):
-                ForEach(items) { item in category(item, bins) }
+                if bins.count == 2, q.rounds == 0, !size.isAccessibilitySize {
+                    twoColumns(items, left: bins[0], right: bins[1])
+                } else {
+                    ForEach(items) { item in category(item, bins) }
+                }
             }
         }.buttonStyle(.plain)
     }
@@ -61,7 +68,7 @@ struct QZEditor: View {
         ZStack {
             switch skin.look {
             case .paper:
-                Color(selected ? skin.control : paint.surface)
+                Color(paint.surface)
                 HStack {
                     Rectangle().frame(width: 2)
                     Spacer()
@@ -229,7 +236,7 @@ struct QZEditor: View {
                     Image(systemName: crossed ? "arrow.uturn.backward" : "strikethrough").frame(minWidth: 44, minHeight: 44)
                 }.accessibilityLabel(crossed ? "恢复此行" : "划掉此行")
             }
-            .background(surface(row.id, selected: selected))
+            .foregroundStyle(cardInk).tint(cardInk).background(surface(row.id, selected: selected))
             .id("qz.item." + row.id)
         }
     }
@@ -259,7 +266,7 @@ struct QZEditor: View {
                 }
             }
             .padding(10).frame(maxWidth: .infinity, minHeight: 48)
-            .background(surface(item.id, selected: selected))
+            .foregroundStyle(cardInk).tint(cardInk).background(surface(item.id, selected: selected))
         }
         .disabled(pictures[item.id] == nil)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -299,7 +306,7 @@ struct QZEditor: View {
                 }.disabled(i + 1 == board.order.count).accessibilityLabel("下移 \(item.text)")
             }
         }
-        .padding(10).background(surface(item.id))
+        .padding(10).foregroundStyle(cardInk).tint(cardInk).background(surface(item.id))
         .id("qz.item." + item.id)
     }
 
@@ -320,7 +327,7 @@ struct QZEditor: View {
                             marker(id)
                         }
                         .frame(maxWidth: .infinity, minHeight: cell)
-                        .background(surface(id, selected: slot.index == board.activeSlot))
+                        .foregroundStyle(cardInk).tint(cardInk).background(surface(id, selected: slot.index == board.activeSlot))
                     }
                     .accessibilityLabel("第 \(i + 1) 格，\(text.isEmpty ? "空" : text)")
                     .accessibilityValue(errorID == id ? "答错了" : "")
@@ -335,10 +342,56 @@ struct QZEditor: View {
                 Button { model.edit { $0.fill(i, in: q) } } label: {
                     Text(verbatim: pool[i]).font(.title2.bold())
                         .frame(maxWidth: .infinity, minHeight: cell)
-                        .background(surface("pool.\(i)"))
+                        .foregroundStyle(cardInk).tint(cardInk).background(surface("pool.\(i)"))
                 }.disabled(used).opacity(used ? 0.3 : 1)
             }
         }
+    }
+
+    // Same left and right headings as the two-bin board. Buttons edit the draft
+    // and remain reversible. More bins and larger type use the native menu.
+    private func twoColumns(_ items: [QZItem], left: QZItem, right: QZItem) -> some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 18) {
+                Text(verbatim: left.text).frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: right.text).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .font(.headline)
+            ForEach(items) { item in
+                let placed = board.placement[item.id]
+                HStack(spacing: 4) {
+                    direction(item, bin: left, symbol: "arrow.left")
+                    VStack(spacing: 2) {
+                        Text(verbatim: item.text).fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                        marker(item.id)
+                    }.frame(maxWidth: .infinity)
+                    direction(item, bin: right, symbol: "arrow.right")
+                }
+                .padding(.horizontal, 6).padding(.vertical, 8)
+                .foregroundStyle(cardInk).tint(cardInk).background(surface(item.id, selected: placed != nil))
+                .accessibilityElement(children: .contain)
+                .id("qz.item." + item.id)
+            }
+        }
+    }
+
+    private func direction(_ item: QZItem, bin: QZItem, symbol: String) -> some View {
+        let selected = board.placement[item.id] == bin.id
+        let locked: Bool = {
+            if case let .placement(done)? = q.confirmed { return done[item.id] != nil }
+            return false
+        }()
+        return Button {
+            model.edit { $0.place(item.id, in: selected ? nil : bin.id) }
+        } label: {
+            Image(systemName: selected ? "checkmark.circle.fill" : symbol)
+                .font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(locked)
+        .accessibilityLabel(Text(verbatim: "\(item.text)，\(bin.text)"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func category(_ item: QZItem, _ bins: [QZItem]) -> some View {
@@ -364,7 +417,7 @@ struct QZEditor: View {
                     marker(item.id)
                     Image(systemName: locked ? "checkmark" : "chevron.up.chevron.down")
                 }
-            }.padding(14).background(surface(item.id, selected: bin != nil))
+            }.padding(14).foregroundStyle(cardInk).tint(cardInk).background(surface(item.id, selected: bin != nil))
         }
         .disabled(locked)
         .id("qz.item." + item.id)
@@ -419,7 +472,7 @@ struct QZEditor: View {
                 if left { marker(item.id) }
             }
             .padding(10).frame(maxWidth: .infinity, minHeight: 52)
-            .background(surface(left ? item.id : "right." + item.id, selected: on))
+            .foregroundStyle(cardInk).tint(cardInk).background(surface(left ? item.id : "right." + item.id, selected: on))
         }
         .accessibilityValue(value.isEmpty ? "未连接" : "已连接 \(value)")
         .accessibilityAddTraits(on ? .isSelected : [])
