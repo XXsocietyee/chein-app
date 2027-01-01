@@ -23,9 +23,9 @@ struct StoryInkSheet: View {
     var body: some View {
         let art = memo.art(layout, look: skin.look, face: skin.bodyFont, cut: cut), map = art.plate.map
         Group {
-            if isLive, StoryInkBrush.isReady(skin.look), let picture = art.picture {
+            if isLive, !isStill, !isOver, StoryInkBrush.isReady(skin.look), let picture = art.picture {
                 TimelineView(.animation(paused: isStill || isOver)) { clock in
-                    film(art.plate.map, picture, seconds: seconds(clock.date))
+                    film(art.plate, picture, seconds: seconds(clock.date))
                 }
             } else if isLive, !isStill, !isOver {
                 TimelineView(.animation) { clock in curtain(art.plate, front: timeline.front(at: seconds(clock.date) ?? 0)) }
@@ -46,10 +46,12 @@ struct StoryInkSheet: View {
 
     // MARK: 着色器
 
-    private func film(_ map: StoryInkMap, _ picture: CGImage, seconds: Double?) -> some View {
+    private func film(_ plate: StoryInkPlate, _ picture: CGImage, seconds: Double?) -> some View {
+        let map = plate.map
         let field = StoryInkField(layout, map: map, look: skin.look, timeline: timeline, elapsed: seconds), tones = StoryInkPaint(skin.base)
-        return Rectangle()
-            .fill(StoryPaint.light)
+        // The shader computes its own alpha. When a renderer omits colorEffect
+        // (e.g. layer capture), leave the actual inscription behind, never a white quad.
+        return still(plate, blank: false)
             .colorEffect(Shader(function: StoryInkBrush.function(skin.look), arguments: [
                 .floatArray(map.uniforms(seconds: seconds ?? 0, isLight: skin.isLight)), .data(Data(field.bytes)),
                 .image(Image(decorative: picture, scale: 1)),
@@ -62,6 +64,11 @@ struct StoryInkSheet: View {
     @ViewBuilder private func still(_ plate: StoryInkPlate, blank: Bool) -> some View {
         if let image = memo.still(plate, layout: layout, timeline: timeline, skin: skin, blank: blank) {
             Image(decorative: image, scale: CGFloat(StoryInkMap.handScale)).resizable()
+        } else if !blank {
+            Text(verbatim: layout.lines.map(\.text).joined(separator: "\n"))
+                .font(SkinFont.title(layout.fontSize))
+                .foregroundStyle(skin.ink)
+                .minimumScaleFactor(0.7)
         }
     }
 

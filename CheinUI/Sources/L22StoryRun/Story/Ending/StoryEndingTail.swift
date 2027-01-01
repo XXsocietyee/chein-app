@@ -10,10 +10,10 @@ final class StoryEndingDrift {
 }
 
 struct StoryEndingBackdrop: View {
-    let drift: StoryEndingDrift, still: Bool
+    let drift: StoryEndingDrift, still: Bool, dice: Bool
     @Environment(\.storySkin) private var skin
     var body: some View {
-        SkinBackdrop(skin: skin.base, reducedMotion: still, place: BackdropPlace(chapter: 2, scrolled: still ? 0 : drift.offset, credited: false))
+        SkinBackdrop(skin: skin.base, reducedMotion: still, place: BackdropPlace(chapter: 2, scrolled: still ? 0 : drift.offset, credited: false, city: dice ? .flat : .street))
     }
 }
 

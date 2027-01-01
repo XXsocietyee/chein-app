@@ -61,7 +61,7 @@ public struct StoryEndingView: View {
             .onAppear { listen(page.size.height) }
             .onChange(of: page.size.height) { listen(page.size.height) }
         }
-        .background { StoryEndingBackdrop(drift: drift, still: still) }
+        .background { StoryEndingBackdrop(drift: drift, still: still, dice: roll != nil) }
         .preference(key: StoryEndingQuiet.self, value: isQuiet)
         .task {
             if still { carry = StoryEndingCarry(hasSaid: said != nil, still: true); return }
