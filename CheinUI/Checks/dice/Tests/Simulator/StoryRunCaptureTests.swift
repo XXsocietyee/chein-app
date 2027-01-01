@@ -1,4 +1,5 @@
 #if DEBUG && targetEnvironment(simulator) && canImport(UIKit)
+import MetalKit
 import SRCore
 import SRSamples
 import SRStory
@@ -25,13 +26,19 @@ final class StoryRunCaptureTests: XCTestCase {
             let choice = look.choiceStyle == .dot ? "q-choice-dot" : "q-choice"
             for id in ["story-open", choice, "dice-ready", "story-whole-end", "passport"] {
                 let view = try screen(id, look: look)
-                let controller = UIHostingController(rootView: view)
+                let name = "A0-\(look.rawValue)-\(id)"
+                let controller = UIHostingController(rootView: view.id(name))
                 window.rootViewController = controller
                 window.makeKeyAndVisible()
+                // A scene-less test window does not reliably deliver appearance events.
+                // QZQuestionScreen builds its model in onAppear.
+                if scene == nil { controller.beginAppearanceTransition(true, animated: false) }
+                window.layoutIfNeeded()
                 controller.view.layoutIfNeeded()
+                if scene == nil { controller.endAppearanceTransition() }
+                if let surface = passport(in: controller.view) { surface.framebufferOnly = false }
                 try await Task.sleep(for: .seconds(id == "passport" ? 12 : 4))
-                let name = "A0-\(look.rawValue)-\(id)"
-                let image = try capture(controller.view, name: name)
+                let image = try await settledCapture(controller.view, name: name)
                 XCTAssertTrue(hasContent(image), "Empty capture: \(name)")
                 let attachment = XCTAttachment(data: try XCTUnwrap(image.pngData()), uniformTypeIdentifier: "public.png")
                 attachment.name = name
@@ -43,7 +50,75 @@ final class StoryRunCaptureTests: XCTestCase {
     }
 
     @MainActor
-    private func capture(_ view: UIView, name: String) throws -> UIImage {
+    private func passport(in view: UIView) -> SRPassportSurface? {
+        if let surface = view as? SRPassportSurface { return surface }
+        for child in view.subviews {
+            if let surface = passport(in: child) { return surface }
+        }
+        return nil
+    }
+
+    @MainActor
+    private func settledCapture(_ view: UIView, name: String) async throws -> UIImage {
+        let deadline = ContinuousClock.now + .seconds(12)
+        while true {
+            view.layoutIfNeeded()
+            CATransaction.flush()
+            let surface = passport(in: view)
+            let frame = surface.flatMap { metalFrame($0) }
+            // CALayer.render omits CAMetalLayer. Insert only its own pixels at the
+            // same depth so the real heading and return button remain above it.
+            if let surface, let frame {
+                frame.frame = surface.frame
+                surface.superview?.insertSubview(frame, aboveSubview: surface)
+            }
+            let image = try capture(view, name: name, local: surface != nil)
+            frame?.removeFromSuperview()
+            let ready = surface == nil || frame != nil
+            if ready && hasContent(image) { return image }
+            if ContinuousClock.now >= deadline {
+                if !ready { XCTFail("Missing Metal frame: \(name)") }
+                return image  // attach the failure for diagnosis too
+            }
+            try await Task.sleep(for: .milliseconds(350))
+        }
+    }
+
+    @MainActor
+    private func metalFrame(_ surface: SRPassportSurface) -> UIImageView? {
+        guard let kit = SRPassportKit.shared, !surface.bounds.isEmpty else { return nil }
+        if surface.framebufferOnly { surface.framebufferOnly = false; surface.releaseDrawables() }
+        // Keep the drawable for this draw call. MTKView.draw() releases it on return.
+        guard let drawable = surface.currentDrawable else { return nil }
+        defer { surface.releaseDrawables() }
+        let texture = drawable.texture
+        let width = texture.width, height = texture.height
+        let stride = (width * 4 + 255) & ~255
+        guard !texture.isFramebufferOnly, texture.pixelFormat == .bgra8Unorm,
+              let bytes = kit.device.makeBuffer(length: stride * height, options: .storageModeShared)
+        else { return nil }
+        surface.draw(surface.bounds)
+        // Queue the read behind the renderer on the same Metal command queue.
+        guard let copy = kit.queue.makeCommandBuffer(), let blit = copy.makeBlitCommandEncoder() else { return nil }
+        blit.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                  sourceSize: MTLSize(width: width, height: height, depth: 1), to: bytes,
+                  destinationOffset: 0, destinationBytesPerRow: stride, destinationBytesPerImage: stride * height)
+        blit.endEncoding()
+        copy.commit()
+        copy.waitUntilCompleted()
+        guard copy.status == .completed,
+              let provider = CGDataProvider(data: Data(bytes: bytes.contents(), count: stride * height) as CFData),
+              let cg = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                               bytesPerRow: stride, space: CGColorSpaceCreateDeviceRGB(),
+                               bitmapInfo: CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue)),
+                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        let image = UIImage(cgImage: cg)
+        return hasContent(image) ? UIImageView(image: image) : nil
+    }
+
+    @MainActor
+    private func capture(_ view: UIView, name: String, local: Bool) throws -> UIImage {
         view.layoutIfNeeded()
         let bounds = view.bounds
         XCTAssertGreaterThan(bounds.width, 0, name)
@@ -56,10 +131,10 @@ final class StoryRunCaptureTests: XCTestCase {
         let renderer = UIGraphicsImageRenderer(bounds: bounds, format: format)
         // A standalone SwiftPM test can have a window without a render server scene.
         // Use the settled hierarchy when available, otherwise draw the same live layers locally.
-        if view.window?.windowScene?.activationState == .foregroundActive {
+        if !local {
             var complete = false
             let image = renderer.image { _ in
-                complete = view.drawHierarchy(in: bounds, afterScreenUpdates: false)
+                complete = view.drawHierarchy(in: bounds, afterScreenUpdates: view.window?.windowScene?.activationState == .foregroundActive)
             }
             if complete && hasContent(image) { return image }
         }
